@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UCLA 孤独量表 (Version 3) 自动算分器</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; background: #f9f9f9; color: #333; line-height: 1.6; }
+        h1 { text-align: center; color: #2c3e50; }
+        .instructions { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .question { background: #fff; padding: 18px; margin: 12px 0; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        label { display: block; margin: 8px 0; cursor: pointer; }
+        .options { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+        button { background: #3498db; color: white; border: none; padding: 14px 28px; font-size: 18px; border-radius: 8px; cursor: pointer; display: block; margin: 30px auto; width: 100%; max-width: 300px; }
+        button:hover { background: #2980b9; }
+        #result { background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-top: 30px; display: none; }
+        .score { font-size: 48px; font-weight: bold; color: #e74c3c; text-align: center; margin: 15px 0; }
+        footer { text-align: center; margin-top: 50px; font-size: 14px; color: #777; }
+    </style>
+</head>
+<body>
+    <h1>UCLA 孤独量表 (Version 3) 自动算分器</h1>
+    <div class="instructions">
+        <strong>使用说明：</strong><br>
+        请根据过去一段时间的真实感受，选择每个题目的频率。<br>
+        选项：1 = 从不　2 = 很少　3 = 有时　4 = 总是<br>
+        完成所有20题后点击下方按钮。
+    </div>
+
+    <form id="scaleForm"></form>
+    <button onclick="calculateScore()">📊 计算得分</button>
+
+    <div id="result">
+        <h2>您的得分</h2>
+        <div class="score" id="scoreDisplay">0</div>
+        <p id="interpretation"></p>
+        <button onclick="resetForm()" style="background:#95a5a6;">🔄 重新测试</button>
+    </div>
+
+    <footer>
+        UCLA Loneliness Scale (Version 3) © Russell, D. W. (1996)<br>
+        本工具仅供个人自测和分享使用 • 欢迎转发
+    </footer>
+
+    <script>
+        const questions = [
+            { q: "1. 你觉得与周围人“合拍”的频率？", en: "How often do you feel that you are \"in tune\" with the people around you?" },
+            { q: "2. 你觉得缺乏陪伴的频率？", en: "How often do you feel that you lack companionship?" },
+            { q: "3. 你觉得没有人可以求助的频率？", en: "How often do you feel that there is no one you can turn to?" },
+            { q: "4. 你感到孤独的频率？", en: "How often do you feel alone?" },
+            { q: "5. 你觉得自己是朋友圈一员的频率？", en: "How often do you feel part of a group of friends?" },
+            { q: "6. 你觉得自己与周围人有很多共同点的频率？", en: "How often do you feel that you have a lot in common with the people around you?" },
+            { q: "7. 你觉得自己与任何人都不再亲近的频率？", en: "How often do you feel that you are no longer close to anyone?" },
+            { q: "8. 你觉得自己的兴趣和想法与周围人不一致的频率？", en: "How often do you feel that your interests and ideas are not shared by those around you?" },
+            { q: "9. 你觉得自己外向且友好的频率？", en: "How often do you feel outgoing and friendly?" },
+            { q: "10. 你觉得自己与人亲近的频率？", en: "How often do you feel close to people?" },
+            { q: "11. 你感到被冷落的频率？", en: "How often do you feel left out?" },
+            { q: "12. 你觉得与他人的关系没有意义的频率？", en: "How often do you feel that your relationships with others are not meaningful?" },
+            { q: "13. 你觉得没人真正了解你的频率？", en: "How often do you feel that no one really knows you well?" },
+            { q: "14. 你感到与他人隔绝的频率？", en: "How often do you feel isolated from others?" },
+            { q: "15. 你需要陪伴时能找到的频率？", en: "How often do you feel that you can find companionship when you want it?" },
+            { q: "16. 你觉得有人真正理解你的频率？", en: "How often do you feel that there are people who really understand you?" },
+            { q: "17. 你感到害羞的频率？", en: "How often do you feel shy?" },
+            { q: "18. 你觉得周围有人但并不“在一起”的频率？", en: "How often do you feel that people are around you but not with you?" },
+            { q: "19. 你觉得有人可以聊天谈心的频率？", en: "How often do you feel that there are people you can talk to?" },
+            { q: "20. 你觉得有人可以求助的频率？", en: "How often do you feel that there are people you can turn to?" }
+        ];
+
+        const reverseQuestions = [1,5,6,9,10,15,16,19,20];
+
+        function renderQuestions() {
+            const form = document.getElementById('scaleForm');
+            questions.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'question';
+                div.innerHTML = `
+                    <p><strong>${item.q}</strong><br><small>${item.en}</small></p>
+                    <div class="options">
+                        <label><input type="radio" name="q${index+1}" value="1"> 从不</label>
+                        <label><input type="radio" name="q${index+1}" value="2"> 很少</label>
+                        <label><input type="radio" name="q${index+1}" value="3"> 有时</label>
+                        <label><input type="radio" name="q${index+1}" value="4"> 总是</label>
+                    </div>
+                `;
+                form.appendChild(div);
+            });
+        }
+
+        function calculateScore() {
+            let total = 0;
+            const form = document.getElementById('scaleForm');
+            for (let i = 1; i <= 20; i++) {
+                const selected = form.querySelector(`input[name="q${i}"]:checked`);
+                if (!selected) return alert('请完成所有题目后再计算！');
+                let score = parseInt(selected.value);
+                if (reverseQuestions.includes(i)) score = 5 - score;
+                total += score;
+            }
+            const resultDiv = document.getElementById('result');
+            document.getElementById('scoreDisplay').textContent = total;
+            let text = '';
+            if (total <= 34) text = '🎉 低度孤独（或几乎没有孤独感）<br>您的社交联结感良好，继续保持！';
+            else if (total <= 49) text = '🟡 中度孤独<br>偶尔会感到孤单，建议多主动联系朋友或参加兴趣活动。';
+            else if (total <= 64) text = '🔴 中高度孤独（您的得分较高）<br>建议多关注自己的情感需求，可以尝试加入社群或寻求专业支持。';
+            else text = '🔴 高度孤独<br>强烈建议与信任的人聊聊，或咨询心理专业人士。';
+            document.getElementById('interpretation').innerHTML = `<strong>总分：${total} 分（20-80分）</strong><br><br>${text}`;
+            resultDiv.style.display = 'block';
+        }
+
+        function resetForm() {
+            document.getElementById('scaleForm').reset();
+            document.getElementById('result').style.display = 'none';
+        }
+
+        window.onload = renderQuestions;
+    </script>
+</body>
+</html>
